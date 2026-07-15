@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#07111f" />
+  <title>CVNSS4.0 Image → Three.js Studio</title>
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.185.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.185.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script src="./assets/cvnss4_0_converter.pro.v5_0.audit_safe.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-wrap">
+      <div class="logo">CV</div>
+      <div>
+        <h1>CVNSS4.0 Image → Three.js Studio</h1>
+        <p>Ảnh đối tượng → Canonical Object JSON → mã Three.js với hàm, biến và nhãn CVNSS4.0</p>
+      </div>
+    </div>
+    <div class="badges">
+      <span class="badge">GitHub Pages</span>
+      <span class="badge">No build</span>
+      <span class="badge" id="cvnssStatus">CVNSS: kiểm tra…</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel controls-panel">
+      <div class="section-head">
+        <div>
+          <span class="kicker">01 · Đầu vào</span>
+          <h2>Ảnh tham chiếu</h2>
+        </div>
+        <button class="ghost" id="loadDemoBtn" type="button">Nạp ảnh mẫu tàu</button>
+      </div>
+
+      <label class="dropzone" id="dropzone" for="imageInput">
+        <input id="imageInput" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+        <div class="drop-icon">⬆</div>
+        <strong>Kéo thả hoặc chọn ảnh đối tượng</strong>
+        <span>PNG · JPG · WebP · xử lý cục bộ trong trình duyệt</span>
+      </label>
+
+      <div class="image-stage">
+        <canvas id="sourceCanvas" width="720" height="480" aria-label="Ảnh nguồn"></canvas>
+        <div class="empty-state" id="sourceEmpty">Chưa có ảnh</div>
+      </div>
+
+      <div class="form-grid">
+        <label>
+          <span>Tên đối tượng (Quốc ngữ)</span>
+          <input id="objectName" type="text" value="đối tượng 3D" maxlength="100" />
+        </label>
+        <label>
+          <span>Mục đích</span>
+          <select id="intendedUse">
+            <option value="interactive-web-prop">Web 3D tương tác</option>
+            <option value="hero-render">Hero render</option>
+            <option value="game-prop">Game prop</option>
+            <option value="digital-twin-draft">Digital twin sơ bộ</option>
+            <option value="robot-simulation">Mô phỏng robot</option>
+          </select>
+        </label>
+        <label>
+          <span>Độ sâu suy luận</span>
+          <select id="fidelity">
+            <option value="balanced">Cân bằng</option>
+            <option value="fast">Nhanh</option>
+            <option value="reference-fidelity">Ưu tiên bám ảnh</option>
+          </select>
+        </label>
+        <label>
+          <span>Độ dày 3D suy luận</span>
+          <input id="depthScale" type="range" min="0.08" max="1.50" step="0.02" value="0.42" />
+          <output id="depthScaleOut">0.42</output>
+        </label>
+      </div>
+
+      <div class="actions primary-actions">
+        <button class="primary" id="analyzeBtn" type="button">Phân tích ảnh & sinh JSON</button>
+        <button class="secondary" id="rebuildBtn" type="button" disabled>Cập nhật mô hình</button>
+      </div>
+
+      <div class="metrics" id="metrics">
+        <div><span>Suitability</span><strong>—</strong></div>
+        <div><span>Confidence</span><strong>—</strong></div>
+        <div><span>Components</span><strong>—</strong></div>
+        <div><span>CVNSS IDs</span><strong>—</strong></div>
+      </div>
+    </section>
+
+    <section class="panel preview-panel">
+      <div class="section-head">
+        <div>
+          <span class="kicker">02 · Xem trước</span>
+          <h2>Three.js Runtime Preview</h2>
+        </div>
+        <div class="mini-actions">
+          <button class="ghost" id="resetViewBtn" type="button">Đặt lại góc nhìn</button>
+          <button class="ghost" id="toggleWireBtn" type="button">Wireframe</button>
+        </div>
+      </div>
+      <div class="viewport" id="viewport">
+        <div class="viewport-empty" id="viewportEmpty">
+          <span class="orb"></span>
+          <strong>Mô hình 3D sẽ xuất hiện tại đây</strong>
+          <small>Ảnh được chuyển thành silhouette extrusion + primitive decomposition</small>
+        </div>
+      </div>
+      <div class="statusbar">
+        <span id="runtimeStatus">Runtime sẵn sàng</span>
+        <span id="modelStats">0 meshes · 0 vertices</span>
+      </div>
+    </section>
+
+    <section class="panel output-panel">
+      <div class="section-head">
+        <div>
+          <span class="kicker">03 · Đầu ra</span>
+          <h2>Canonical JSON · Three.js Code · ChatGPT Prompt</h2>
+        </div>
+        <div class="mini-actions">
+          <button class="ghost" id="copyActiveBtn" type="button">Sao chép tab hiện tại</button>
+          <button class="ghost" id="downloadJsonBtn" type="button" disabled>Tải JSON</button>
+          <button class="ghost" id="downloadCodeBtn" type="button" disabled>Tải JS</button>
+        </div>
+      </div>
+
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="json" type="button">Canonical JSON</button>
+        <button class="tab" data-tab="code" type="button">Three.js Code</button>
+        <button class="tab" data-tab="prompt" type="button">Prompt + JSON cho ChatGPT</button>
+        <button class="tab" data-tab="audit" type="button">CVNSS Audit</button>
+      </div>
+
+      <div class="tab-panels">
+        <textarea id="jsonOutput" class="codebox active" spellcheck="false" aria-label="Canonical JSON"></textarea>
+        <textarea id="codeOutput" class="codebox" spellcheck="false" aria-label="Three.js code"></textarea>
+        <textarea id="promptOutput" class="codebox" spellcheck="false" aria-label="Prompt cho ChatGPT"></textarea>
+        <textarea id="auditOutput" class="codebox" spellcheck="false" aria-label="CVNSS audit"></textarea>
+      </div>
+
+      <div class="import-row">
+        <div>
+          <strong>Vòng AI mở rộng</strong>
+          <span>Dán JSON đã được ChatGPT/Codex tinh chỉnh vào đây rồi nạp lại để preview.</span>
+        </div>
+        <button class="secondary" id="importEditedJsonBtn" type="button">Nạp JSON đang chỉnh sửa</button>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>CVNSS4.0 Image → Three.js Studio · Static-first · Canonical Object IR</span>
+    <span>Một ảnh chỉ cho phép tái dựng xấp xỉ; phần khuất được ghi vào ambiguityRegistry.</span>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
